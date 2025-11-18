@@ -1,0 +1,152 @@
+HTTP REQUEST LOG ANALYZER - EXAMPLE OUTPUT
+===========================================
+
+This file shows example output from running the log analyzer on fp-sre-challenge.log
+
+Command Run:
+------------
+python3 log_analyzer.py fp-sre-challenge.log
+
+Output:
+-------
+
+Processing log file: fp-sre-challenge.log
+Successfully processed 75 lines
+
+================================================================================
+HTTP REQUEST LOG ANALYSIS SUMMARY
+================================================================================
+
+1. TOTAL REQUESTS PER BACKEND POD:
+--------------------------------------------------------------------------------
+   10.116.10.193:80: 5 requests
+   10.116.0.189:80: 5 requests
+   10.116.10.194:80: 4 requests
+   10.116.15.31:80: 4 requests
+   10.116.4.139:80: 3 requests
+   10.116.5.3:80: 3 requests
+   10.116.4.153:80: 3 requests
+   10.116.0.32:80: 3 requests
+   10.116.5.251:80: 3 requests
+   10.116.0.165:80: 3 requests
+   10.116.5.250:80: 3 requests
+   ... (39 backend pods total)
+
+2. RESPONSE CODE SUMMARY:
+--------------------------------------------------------------------------------
+   200 (OK): 33 occurrences
+   404 (Not Found): 42 occurrences
+
+3. TOTAL BYTES SENT PER BACKEND POD:
+--------------------------------------------------------------------------------
+   10.116.0.32:80: 507,855 bytes (495.95 KB)
+   10.116.15.185:80: 484,692 bytes (473.33 KB)
+   10.116.15.31:80: 428,282 bytes (418.24 KB)
+   10.116.10.85:80: 383,407 bytes (374.42 KB)
+   10.116.0.123:80: 373,755 bytes (365.00 KB)
+   ... (39 backend pods total)
+
+4. UNIQUE REQUEST PATHS:
+--------------------------------------------------------------------------------
+   Total unique paths: 45
+
+   Paths:
+   - /data/spirituosen/aperitif/19
+   - /data/spirituosen/aperitif/20
+   - /data/spirituosen/aperitif/33
+   - /data/spirituosen/eiswuerfel-spirituosen/20
+   - /data/spirituosen/eiswuerfel-spirituosen/33
+   - /data/spirituosen/gin-wacholder/19
+   - /data/spirituosen/gin-wacholder/20
+   - /data/spirituosen/gin-wacholder/33
+   - /data/spirituosen/hausbar/20
+   - /data/spirituosen/hausbar/22
+   - /data/spirituosen/hausbar/33
+   - /data/spirituosen/likoer/1
+   - /data/spirituosen/likoer/20
+   - /data/spirituosen/likoer/31
+   - /data/spirituosen/rum/31
+   - /data/spirituosen/tabakwaren-spirituosen/20
+   - /data/spirituosen/tabakwaren-spirituosen/22
+   - /data/spirituosen/tabakwaren-spirituosen/3
+   - /data/spirituosen/tabakwaren-spirituosen/33
+   - /data/spirituosen/tabakwaren-spirituosen/8
+   - /data/spirituosen/vodka/31
+   - /data/spirituosen/weitere-spirituosen/31
+   - /data/spirituosen/whisky/19
+   - /data/spirituosen/whisky/20
+   - /data/spirituosen/whisky/31
+   - /data/spirituosen/whisky/32
+   - /data/wasser/aromatisiert/31
+   - /data/wasser/gourmet-wasser/12
+   - /data/wasser/gourmet-wasser/30
+   - /data/wasser/gourmet-wasser/31
+   - /data/wasser/heilwasser/30
+   - /data/wasser/medium/22
+   - /data/wasser/medium/30
+   - /data/wasser/medium/31
+   - /data/wasser/spritzig/12
+   - /data/wasser/spritzig/13
+   - /data/wasser/spritzig/3
+   - /data/wasser/spritzig/31
+   - /data/wasser/spritzig/33
+   - /data/wasser/spritzig/37
+   - /data/wasser/still/19
+   - /data/wasser/still/30
+   - /data/wasser/still/31
+   - /data/wasser/still/34
+   - /data/wasser/still/35
+
+5. OVERALL STATISTICS:
+--------------------------------------------------------------------------------
+   Total requests processed: 75
+   Unique pods: 39
+   Total bytes transferred: 5.69 MB
+   Average bytes per request: 79,576
+
+================================================================================
+
+KEY INSIGHTS FROM THIS LOG:
+---------------------------
+
+1. Distributed Backend Architecture:
+   - All 75 requests pass through one ingress controller but are distributed to 39 different backend pods
+   - Backend pods are identified by their service IPs (10.116.x.x subnet)
+   - This shows a healthy load-balanced microservices architecture
+
+2. Load Distribution Pattern:
+   - Top backend pod (10.116.10.193:80): 5 requests
+   - Several pods handling 3-5 requests each
+   - Many pods handling 1-2 requests
+   - Indicates relatively even load distribution across the backend fleet
+
+2. High 404 Rate:
+   - 56% of requests (42 out of 75) returned 404 Not Found
+   - This indicates potential issues with:
+     * Missing resources
+     * Incorrect URL paths
+     * API endpoints being accessed that don't exist
+   - Recommendation: Review application logs and validate API documentation
+
+3. Traffic Pattern:
+   - Primary categories: spirituosen (spirits) and wasser (water)
+   - 45 unique endpoint paths accessed
+   - Mix of successful data retrieval (200) and missing resources (404)
+
+4. Bandwidth Usage:
+   - Total: 5.69 MB transferred
+   - Average per request: ~79.6 KB
+   - Suggests a mix of lightweight API responses and some larger data payloads
+
+5. Endpoint Variation:
+   - Multiple numeric identifiers (e.g., /30, /31, /33) suggest:
+     * Category IDs or pagination
+     * Different product variants
+     * Regional or location-specific data
+
+VERIFICATION:
+-------------
+Manual verification using grep confirms accuracy:
+- grep " 404 " fp-sre-challenge.log | wc -l  =>  42 ✅
+- grep " 200 " fp-sre-challenge.log | wc -l  =>  33 ✅
+- wc -l fp-sre-challenge.log                =>  75 ✅

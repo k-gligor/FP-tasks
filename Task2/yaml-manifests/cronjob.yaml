@@ -1,0 +1,144 @@
+---
+# Kubernetes CronJob for Periodic SRE Message
+#
+# This CronJob runs every 30 minutes and outputs "Hello SRE" to stdout.
+# Useful for testing, monitoring, and demonstrating scheduled job capabilities.
+#
+# Schedule: Every 30 minutes (*/30 * * * *)
+# Output: "Hello SRE"
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  # CronJob name
+  name: hello-sre
+  
+  # Labels for organization and selection
+  labels:
+    app: hello-sre
+    component: cronjob
+    type: scheduled-task
+    managed-by: kubectl
+
+spec:
+  # Cron schedule expression
+  # Format: minute hour day-of-month month day-of-week
+  # */30 * * * * = Every 30 minutes
+  # Runs at :00 and :30 past each hour
+  schedule: "*/30 * * * *"
+  
+  # Timezone for schedule (optional, defaults to server timezone)
+  # Use IANA timezone database names (e.g., "America/New_York", "Europe/Berlin")
+  # Commented out to use cluster default timezone
+  # timezone: "UTC"
+  
+  # Concurrency policy
+  # Allow: Allow concurrent jobs (default)
+  # Forbid: Skip new job if previous is still running
+  # Replace: Cancel running job and start new one
+  concurrencyPolicy: Allow
+  
+  # Starting deadline in seconds
+  # If job misses scheduled time by more than this, it won't start
+  # Useful for preventing backlog of missed jobs
+  startingDeadlineSeconds: 100
+  
+  # Number of successful job history to retain
+  successfulJobsHistoryLimit: 3
+  
+  # Number of failed job history to retain
+  failedJobsHistoryLimit: 1
+  
+  # Job template specification
+  # Defines what job will be created when cron triggers
+  jobTemplate:
+    metadata:
+      # Labels for the job
+      labels:
+        app: hello-sre
+        component: cronjob
+        type: scheduled-task
+    
+    spec:
+      # Job completion criteria
+      # completions: Number of successful completions needed (default: 1)
+      # parallelism: Number of pods to run in parallel (default: 1)
+      completions: 1
+      parallelism: 1
+      
+      # Backoff limit for job retries
+      # Number of times job will retry before marking as failed
+      backoffLimit: 3
+      
+      # Time to live after job finishes
+      # Job and pods will be automatically deleted after this duration
+      # 600 seconds = 10 minutes
+      ttlSecondsAfterFinished: 600
+      
+      # Pod template
+      template:
+        metadata:
+          # Labels for pods created by this job
+          labels:
+            app: hello-sre
+            component: cronjob-pod
+          
+          # Annotations
+          annotations:
+            description: "CronJob pod that outputs Hello SRE message"
+        
+        spec:
+          # Container specifications
+          containers:
+          - name: hello-sre
+            
+            # Using busybox for lightweight shell execution
+            # alpine or ubuntu can also be used if more utilities needed
+            image: busybox:latest
+            
+            # Image pull policy
+            imagePullPolicy: IfNotPresent
+            
+            # Command to execute
+            # echo outputs the message to stdout
+            # Can be viewed with: kubectl logs <pod-name>
+            command:
+            - /bin/sh
+            - -c
+            - echo "Hello SRE"
+            
+            # Resource limits for the container
+            resources:
+              requests:
+                # Minimal CPU needed for echo command
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                # Maximum resources
+                cpu: 50m
+                memory: 32Mi
+            
+            # Security context (optional hardening)
+            securityContext:
+              # Run as non-root user
+              runAsNonRoot: true
+              runAsUser: 1000
+              # Read-only root filesystem
+              readOnlyRootFilesystem: true
+              # Drop all capabilities
+              capabilities:
+                drop:
+                - ALL
+              # Don't allow privilege escalation
+              allowPrivilegeEscalation: false
+          
+          # Restart policy for job pods
+          # Never: Don't restart container on failure (job will handle retries)
+          # OnFailure: Restart container on failure (alternative option)
+          restartPolicy: Never
+          
+          # DNS policy
+          dnsPolicy: ClusterFirst
+          
+          # Termination grace period
+          terminationGracePeriodSeconds: 10

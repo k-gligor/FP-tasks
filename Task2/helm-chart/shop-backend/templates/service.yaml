@@ -1,0 +1,54 @@
+{{/*
+Kubernetes Service for Shop Backend API
+Purpose: Provides a stable network endpoint to access shop-backend pods
+Features:
+  - Load balances traffic across multiple pod replicas
+  - Stable ClusterIP/NodePort/LoadBalancer endpoint
+  - Can be conditionally disabled via .Values.service.enabled
+*/}}
+{{- if .Values.service.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  # Service name - used for DNS resolution (e.g., shop-backend.default.svc.cluster.local)
+  name: {{ include "shop-backend.fullname" . }}
+  
+  # Standard labels for resource organization and identification
+  labels:
+    {{- include "shop-backend.labels" . | nindent 4 }}
+  
+  # Optional annotations (e.g., for cloud provider load balancers)
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  # Service type determines how the service is exposed:
+  # - ClusterIP: Internal only (default)
+  # - NodePort: Accessible on each node's IP at a static port
+  # - LoadBalancer: Exposes via cloud provider's load balancer
+  type: {{ .Values.service.type }}
+  
+  # Session affinity ensures requests from the same client go to the same pod
+  # Values: None (default) or ClientIP
+  {{- if .Values.service.sessionAffinity }}
+  sessionAffinity: {{ .Values.service.sessionAffinity }}
+  {{- end }}
+  
+  # Port configuration - defines how traffic is routed
+  ports:
+  - port: {{ .Values.service.port }}           # Port exposed by the Service
+    targetPort: {{ .Values.service.targetPort }} # Port on the container/pod
+    protocol: TCP
+    name: http                                  # Named port for reference
+    {{- if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
+    # NodePort: Static port on each node (range: 30000-32767)
+    nodePort: {{ .Values.service.nodePort }}
+    {{- end }}
+  
+  # Selector: Routes traffic to pods matching these labels
+  # Must match the labels in deployment.yaml pod template
+  selector:
+    {{- include "shop-backend.selectorLabels" . | nindent 4 }}
+    component: api
+{{- end }}

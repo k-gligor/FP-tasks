@@ -1,0 +1,165 @@
+{{/*
+Kubernetes Deployment for Shop Backend API
+Purpose: Manages stateless application pods with declarative updates
+Features:
+  - Maintains desired number of pod replicas
+  - Rolling updates with zero downtime
+  - Self-healing (recreates failed pods)
+  - Health checks via liveness and readiness probes
+*/}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  # Deployment name - unique identifier
+  name: {{ include "shop-backend.fullname" . }}
+  
+  # Labels for organization, filtering, and identification
+  labels:
+    {{- include "shop-backend.labels" . | nindent 4 }}
+    component: api
+    tier: backend
+spec:
+  # Number of pod replicas to maintain (horizontal scaling)
+  replicas: {{ .Values.replicaCount }}
+  
+  # Selector to identify which pods belong to this deployment
+  # MUST match pod template labels
+  selector:
+    matchLabels:
+      {{- include "shop-backend.selectorLabels" . | nindent 6 }}
+      component: api
+  
+  # Update strategy for rolling deployments
+  # Controls how pods are replaced during updates
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  
+  # Minimum time for pod to be ready before considering it available
+  # Prevents premature traffic routing to newly started pods
+  minReadySeconds: {{ .Values.minReadySeconds }}
+  
+  # Number of old ReplicaSets to retain for rollback capability
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  
+  # Pod template - blueprint for creating pods
+  template:
+    metadata:
+      # Annotations for metadata (e.g., Prometheus scraping config)
+      annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      
+      # Labels applied to each pod - must match selector above
+      labels:
+        {{- include "shop-backend.selectorLabels" . | nindent 8 }}
+        component: api
+        tier: backend
+        version: v1
+    spec:
+      # Image pull secrets for private container registries
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      
+      # ServiceAccount name - defines pod's identity for K8s API access
+      serviceAccountName: {{ include "shop-backend.serviceAccountName" . }}
+      
+      # Pod-level security context (applies to all containers)
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      
+      # Container specifications
+      containers:
+      - name: {{ .Chart.Name }}
+        
+        # Container-level security context (process permissions)
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+        
+        # Container image with tag
+        # Falls back to Chart.AppVersion if .Values.image.tag not set
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        
+        # Image pull policy:
+        # - Always: Pull on every pod creation
+        # - IfNotPresent: Pull only if not cached locally
+        # - Never: Never pull, use local image only
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        
+        # Ports exposed by the container
+        ports:
+        - name: http
+          containerPort: {{ .Values.containerPort }}
+          protocol: TCP
+        
+        # Environment variables for application configuration
+        {{- with .Values.env }}
+        env:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        
+        # Liveness probe - detects if container is alive
+        # Failure → Kubelet restarts the container
+        # TCP check: Verifies port is accepting connections
+        livenessProbe:
+          tcpSocket:
+            port: {{ .Values.containerPort }}
+          initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.livenessProbe.successThreshold }}
+          failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
+        
+        # Readiness probe - detects if container is ready for traffic
+        # Failure → Pod removed from Service endpoints
+        # HTTP check: Verifies application is responding correctly
+        readinessProbe:
+          httpGet:
+            path: {{ .Values.readinessProbe.httpGet.path }}
+            port: {{ .Values.containerPort }}
+            scheme: {{ .Values.readinessProbe.httpGet.scheme }}
+          initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.readinessProbe.successThreshold }}
+          failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+        
+        # Resource requests (guaranteed) and limits (maximum)
+        # Requests: Used for scheduling decisions
+        # Limits: Enforced by kernel (OOM kill if exceeded)
+        resources:
+          {{- toYaml .Values.resources | nindent 12 }}
+      
+      # Restart policy for containers in the pod
+      # Always: Restart on any exit (default for Deployments)
+      restartPolicy: Always
+      
+      # DNS policy for name resolution within cluster
+      # ClusterFirst: Use cluster DNS, fallback to node DNS
+      dnsPolicy: ClusterFirst
+      
+      # Grace period for graceful shutdown (SIGTERM before SIGKILL)
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      
+      # Node selector - constraints for pod placement on nodes
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      
+      # Affinity rules - advanced scheduling constraints
+      # (e.g., pod anti-affinity to spread across nodes)
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      
+      # Tolerations - allow pods to schedule on tainted nodes
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

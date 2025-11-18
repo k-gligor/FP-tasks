@@ -1,0 +1,36 @@
+# Resource Group Configuration
+resource_group_name = "sre-challenge-flaschenpost"
+
+# Storage Account Configuration  
+storage_account_name       = "srechallengeforflaschenpost"
+account_tier              = "Standard"
+account_replication_type  = "LRS"
+access_tier               = "Hot"
+
+# Container Configuration
+container_name        = "sre"
+container_access_type = "private"
+
+# Location
+location = "westeurope"
+
+# Tags
+common_tags = {
+  department = "SRE"
+  project    = "challenge"
+}
+
+environment = "dev"
+
+# Security Configuration
+public_network_access_enabled = true
+default_network_action        = "Allow"
+# allowed_ip_ranges           = ["1.2.3.4/32"]
+
+# Data Protection
+enable_versioning           = false
+soft_delete_retention_days  = 7
+
+# Optional Features
+enable_lifecycle_management = false
+enable_monitoring          = false

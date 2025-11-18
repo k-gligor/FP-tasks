@@ -1,0 +1,388 @@
+# Default values for shop-backend Helm chart
+#
+# This file contains default configuration values that can be overridden
+# during installation or upgrade using --set or --values flags.
+#
+# Usage Examples:
+# helm install shop-backend . --set replicaCount=5
+# helm install shop-backend . --values custom-values.yaml
+
+# -----------------------------------------------------------------------------
+# DEPLOYMENT CONFIGURATION
+# -----------------------------------------------------------------------------
+
+# Number of pod replicas to deploy
+# Minimum 3 for high availability as per requirements
+replicaCount: 3
+
+# Container image configuration
+image:
+  # Container registry and repository
+  repository: strm/helloworld-http
+  
+  # Image pull policy
+  # Always: Always pull image (recommended for :latest tag)
+  # IfNotPresent: Pull only if not cached locally
+  # Never: Never pull, use local image only
+  pullPolicy: Always
+  
+  # Image tag (overrides appVersion in Chart.yaml)
+  tag: "latest"
+
+# Image pull secrets for private registries
+# Uncomment and configure if using private registry
+imagePullSecrets: []
+# - name: regcred
+
+# Override the chart name
+# Defaults to chart name if not specified
+nameOverride: ""
+
+# Override the full release name
+# Useful for customizing resource names
+fullnameOverride: ""
+
+# -----------------------------------------------------------------------------
+# SERVICE ACCOUNT
+# -----------------------------------------------------------------------------
+
+serviceAccount:
+  # Enable/disable service account creation
+  create: true
+  
+  # Annotations for service account
+  annotations: {}
+  
+  # Service account name
+  # If not set and create is true, name is generated using fullname template
+  name: ""
+
+# -----------------------------------------------------------------------------
+# POD CONFIGURATION
+# -----------------------------------------------------------------------------
+
+# Pod annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "80"
+  prometheus.io/path: "/"
+
+# Pod security context
+# Applied to all containers in the pod
+podSecurityContext:
+  fsGroup: 1000
+  runAsNonRoot: false
+
+# Container security context
+# Applied to the main container
+securityContext:
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+# -----------------------------------------------------------------------------
+# CONTAINER CONFIGURATION
+# -----------------------------------------------------------------------------
+
+# Container port configuration
+containerPort: 80
+
+# Environment variables
+env:
+  - name: PORT
+    value: "80"
+  - name: LOG_LEVEL
+    value: "info"
+
+# Container resource requests and limits
+resources:
+  # Resource requests (guaranteed)
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  # Resource limits (maximum)
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+# -----------------------------------------------------------------------------
+# HEALTH CHECK CONFIGURATION
+# -----------------------------------------------------------------------------
+
+# Liveness probe configuration
+# Detects if container is alive (restarts on failure)
+livenessProbe:
+  # Probe type: tcpSocket
+  tcpSocket:
+    port: 80
+  
+  # Initial delay before first probe (seconds)
+  initialDelaySeconds: 10
+  
+  # How often to perform the probe (seconds)
+  periodSeconds: 10
+  
+  # Timeout for probe response (seconds)
+  timeoutSeconds: 1
+  
+  # Number of consecutive successes required
+  successThreshold: 1
+  
+  # Number of consecutive failures before restart
+  failureThreshold: 3
+
+# Readiness probe configuration
+# Detects if container is ready to serve traffic
+readinessProbe:
+  # Probe type: httpGet
+  httpGet:
+    path: /
+    port: 80
+    scheme: HTTP
+  
+  # Initial delay before first probe (seconds)
+  initialDelaySeconds: 10
+  
+  # How often to perform the probe (seconds)
+  periodSeconds: 1
+  
+  # Timeout for probe response (seconds)
+  timeoutSeconds: 1
+  
+  # Number of consecutive successes required
+  successThreshold: 1
+  
+  # Number of consecutive failures before marking not ready
+  failureThreshold: 2
+
+# -----------------------------------------------------------------------------
+# SERVICE CONFIGURATION
+# -----------------------------------------------------------------------------
+
+service:
+  # Enable/disable service creation
+  enabled: true
+  
+  # Service type: ClusterIP, NodePort, or LoadBalancer
+  type: ClusterIP
+  
+  # Service port
+  port: 80
+  
+  # Target container port
+  targetPort: 80
+  
+  # Node port (only for NodePort type)
+  # nodePort: 30080
+  
+  # Service annotations
+  annotations: {}
+  
+  # Session affinity (None or ClientIP)
+  sessionAffinity: None
+
+# -----------------------------------------------------------------------------
+# INGRESS CONFIGURATION
+# -----------------------------------------------------------------------------
+
+ingress:
+  # Enable/disable ingress
+  enabled: false
+  
+  # Ingress class name (e.g., nginx, traefik)
+  className: ""
+  
+  # Ingress annotations
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  
+  # Ingress hosts configuration
+  hosts:
+    - host: shop-backend.local
+      paths:
+        - path: /
+          pathType: Prefix
+  
+  # TLS configuration
+  tls: []
+  #  - secretName: shop-backend-tls
+  #    hosts:
+  #      - shop-backend.local
+
+# -----------------------------------------------------------------------------
+# DEPLOYMENT STRATEGY
+# -----------------------------------------------------------------------------
+
+strategy:
+  # Update strategy type
+  type: RollingUpdate
+  
+  # Rolling update configuration
+  rollingUpdate:
+    # Maximum unavailable pods during update
+    maxUnavailable: 1
+    
+    # Maximum extra pods during update
+    maxSurge: 1
+
+# Minimum seconds for pod to be ready
+minReadySeconds: 10
+
+# Number of old ReplicaSets to retain
+revisionHistoryLimit: 10
+
+# Pod termination grace period (seconds)
+terminationGracePeriodSeconds: 30
+
+# -----------------------------------------------------------------------------
+# AUTOSCALING CONFIGURATION
+# -----------------------------------------------------------------------------
+
+autoscaling:
+  # Enable/disable Horizontal Pod Autoscaler
+  enabled: false
+  
+  # Minimum number of replicas
+  minReplicas: 3
+  
+  # Maximum number of replicas
+  maxReplicas: 10
+  
+  # Target CPU utilization percentage
+  targetCPUUtilizationPercentage: 80
+  
+  # Target memory utilization percentage (optional)
+  # targetMemoryUtilizationPercentage: 80
+
+# -----------------------------------------------------------------------------
+# POD DISRUPTION BUDGET
+# -----------------------------------------------------------------------------
+
+podDisruptionBudget:
+  # Enable/disable PDB
+  enabled: false
+  
+  # Minimum available pods during disruptions
+  minAvailable: 2
+  
+  # Maximum unavailable pods during disruptions
+  # maxUnavailable: 1
+
+# -----------------------------------------------------------------------------
+# NODE SELECTION
+# -----------------------------------------------------------------------------
+
+# Node selector for pod scheduling
+nodeSelector: {}
+
+# Pod tolerations for node taints
+tolerations: []
+
+# Pod affinity and anti-affinity rules
+affinity: {}
+  # Example: Spread pods across nodes
+  # podAntiAffinity:
+  #   preferredDuringSchedulingIgnoredDuringExecution:
+  #   - weight: 100
+  #     podAffinityTerm:
+  #       labelSelector:
+  #         matchExpressions:
+  #         - key: app
+  #           operator: In
+  #           values:
+  #           - shop-backend
+  #       topologyKey: kubernetes.io/hostname
+
+# -----------------------------------------------------------------------------
+# CRONJOB CONFIGURATION
+# -----------------------------------------------------------------------------
+
+cronjob:
+  # Enable/disable CronJob
+  enabled: true
+  
+  # CronJob name
+  name: hello-sre
+  
+  # Cron schedule (every 30 minutes)
+  schedule: "*/30 * * * *"
+  
+  # Timezone for schedule (optional)
+  # timezone: "UTC"
+  
+  # Concurrency policy (Allow, Forbid, Replace)
+  concurrencyPolicy: Allow
+  
+  # Starting deadline in seconds
+  startingDeadlineSeconds: 100
+  
+  # Job history limits
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  
+  # Job configuration
+  job:
+    # Number of completions needed
+    completions: 1
+    
+    # Number of parallel pods
+    parallelism: 1
+    
+    # Backoff limit for retries
+    backoffLimit: 3
+    
+    # TTL after job finishes (seconds)
+    ttlSecondsAfterFinished: 600
+  
+  # Container configuration
+  container:
+    # Container image
+    image: busybox:latest
+    
+    # Image pull policy
+    imagePullPolicy: IfNotPresent
+    
+    # Command to execute
+    command:
+      - /bin/sh
+      - -c
+      - echo "Hello SRE"
+    
+    # Resource limits
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+    
+    # Security context
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+        - ALL
+      allowPrivilegeEscalation: false
+  
+  # Pod restart policy
+  restartPolicy: Never
+  
+  # Pod termination grace period
+  terminationGracePeriodSeconds: 10
+
+# -----------------------------------------------------------------------------
+# ADDITIONAL CONFIGURATION
+# -----------------------------------------------------------------------------
+
+# Additional labels for all resources
+labels: {}
+
+# Additional annotations for all resources
+annotations: {}

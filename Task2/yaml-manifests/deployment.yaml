@@ -1,0 +1,181 @@
+---
+# Kubernetes Deployment for Shop Backend API
+# 
+# This deployment manages the shop backend application with high availability
+# and health checking capabilities.
+#
+# Key Features:
+# - 3 replicas for high availability
+# - Liveness probe (TCP) to detect hung processes
+# - Readiness probe (HTTP) to detect when pod is ready to serve traffic
+# - Rolling update strategy for zero-downtime deployments
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  # Deployment name - unique identifier for this deployment
+  name: shop-backend
+  
+  # Labels for organizing and selecting resources
+  labels:
+    app: shop-backend
+    component: api
+    tier: backend
+    version: v1
+    managed-by: kubectl
+
+spec:
+  # Number of pod replicas to maintain
+  # 3 replicas ensure high availability and load distribution
+  replicas: 3
+  
+  # Selector to identify which pods belong to this deployment
+  # Must match the pod template labels
+  selector:
+    matchLabels:
+      app: shop-backend
+      component: api
+  
+  # Update strategy for rolling deployments
+  # This ensures zero-downtime updates
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Maximum number of pods that can be unavailable during update
+      maxUnavailable: 1
+      # Maximum number of pods that can be created above desired replicas
+      maxSurge: 1
+  
+  # Minimum time for pod to be ready before considering it available
+  minReadySeconds: 10
+  
+  # Number of old ReplicaSets to retain for rollback
+  revisionHistoryLimit: 10
+  
+  # Pod template specification
+  template:
+    metadata:
+      # Labels applied to pods created by this deployment
+      # These must match the selector above
+      labels:
+        app: shop-backend
+        component: api
+        tier: backend
+        version: v1
+      
+      # Annotations for additional metadata
+      annotations:
+        description: "Shop backend API pod"
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "80"
+        prometheus.io/path: "/"
+    
+    spec:
+      # Container specifications
+      containers:
+      - name: shop-backend
+        
+        # Container image to run
+        # Using strm/helloworld-http:latest as specified
+        image: strm/helloworld-http:latest
+        
+        # Image pull policy
+        # Always: Pull image on every pod creation (recommended for :latest tag)
+        imagePullPolicy: Always
+        
+        # Container ports
+        # Expose port 80 for HTTP traffic
+        ports:
+        - name: http
+          containerPort: 80
+          protocol: TCP
+        
+        # Resource requests and limits
+        # Requests: Guaranteed resources for scheduling
+        # Limits: Maximum resources the container can use
+        resources:
+          requests:
+            # Minimum CPU (100m = 0.1 CPU cores)
+            cpu: 100m
+            # Minimum memory
+            memory: 64Mi
+          limits:
+            # Maximum CPU (500m = 0.5 CPU cores)
+            cpu: 500m
+            # Maximum memory
+            memory: 128Mi
+        
+        # Liveness Probe - Detects if container is alive
+        # If this probe fails, Kubernetes will restart the container
+        # Uses TCP socket check to verify port 80 is accepting connections
+        livenessProbe:
+          # TCP socket check on port 80
+          tcpSocket:
+            port: 80
+          
+          # Initial delay before first probe (10 seconds as required)
+          # Gives the application time to start up
+          initialDelaySeconds: 10
+          
+          # How often to perform the probe (default: 10 seconds)
+          periodSeconds: 10
+          
+          # Timeout for probe response (default: 1 second)
+          timeoutSeconds: 1
+          
+          # Number of consecutive successes required after failure
+          successThreshold: 1
+          
+          # Number of consecutive failures before restart (default: 3)
+          failureThreshold: 3
+        
+        # Readiness Probe - Detects if container is ready to serve traffic
+        # If this probe fails, the pod is removed from service endpoints
+        # Uses HTTP GET request to check application health
+        readinessProbe:
+          # HTTP GET request to root endpoint
+          httpGet:
+            path: /
+            port: 80
+            scheme: HTTP
+          
+          # Initial delay before first probe (10 seconds as required)
+          initialDelaySeconds: 10
+          
+          # How often to perform the probe (1 second as required)
+          periodSeconds: 1
+          
+          # Timeout for probe response (default: 1 second)
+          timeoutSeconds: 1
+          
+          # Number of consecutive successes required after failure
+          successThreshold: 1
+          
+          # Maximum number of failures before marking as not ready (2 as required)
+          failureThreshold: 2
+        
+        # Environment variables (optional, for future configuration)
+        env:
+        - name: PORT
+          value: "80"
+        - name: LOG_LEVEL
+          value: "info"
+      
+      # Restart policy for containers
+      # Always: Restart container on any termination
+      restartPolicy: Always
+      
+      # DNS policy for pod
+      # ClusterFirst: Use cluster DNS first, then fallback to node DNS
+      dnsPolicy: ClusterFirst
+      
+      # Termination grace period
+      # Time to wait for pod to shut down gracefully before force killing
+      terminationGracePeriodSeconds: 30
+      
+      # Security context for all containers in the pod (optional security hardening)
+      securityContext:
+        # Run as non-root user
+        runAsNonRoot: false
+        # File system group
+        fsGroup: 1000

@@ -1,0 +1,102 @@
+{{/*
+Kubernetes CronJob for Scheduled Tasks
+Purpose: Runs jobs on a time-based schedule (similar to Linux cron)
+Use Case: Periodic tasks like backups, cleanups, reports, or maintenance
+Can be disabled via .Values.cronjob.enabled=false
+*/}}
+{{- if .Values.cronjob.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  # CronJob name - must be unique within namespace
+  name: {{ .Values.cronjob.name }}
+  
+  # Labels for organization and querying
+  labels:
+    {{- include "shop-backend.labels" . | nindent 4 }}
+    component: cronjob
+    type: scheduled-task
+spec:
+  # Schedule in Cron format: "minute hour day month weekday"
+  # Examples: "*/5 * * * *" (every 5 min), "0 2 * * *" (daily at 2am)
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  
+  # Optional: Timezone for schedule interpretation (e.g., "America/New_York")
+  # If not set, uses controller manager's timezone
+  {{- with .Values.cronjob.timezone }}
+  timezone: {{ . | quote }}
+  {{- end }}
+  
+  # Concurrency policy - how to handle overlapping job runs:
+  # - Allow: Allow concurrent jobs (default)
+  # - Forbid: Skip new run if previous still active
+  # - Replace: Cancel old job and start new one
+  concurrencyPolicy: {{ .Values.cronjob.concurrencyPolicy }}
+  
+  # Max seconds past scheduled time to start job (prevents old jobs from starting)
+  # If deadline is missed, job is counted as failed
+  startingDeadlineSeconds: {{ .Values.cronjob.startingDeadlineSeconds }}
+  
+  # History limits - how many completed jobs to keep for debugging
+  successfulJobsHistoryLimit: {{ .Values.cronjob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cronjob.failedJobsHistoryLimit }}
+  
+  # Job template - defines the job that will be created on schedule
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "shop-backend.selectorLabels" . | nindent 8 }}
+        component: cronjob
+        type: scheduled-task
+    spec:
+      # Number of pods that must complete successfully
+      completions: {{ .Values.cronjob.job.completions }}
+      
+      # Number of pods to run in parallel
+      parallelism: {{ .Values.cronjob.job.parallelism }}
+      
+      # Number of retries before considering job failed
+      backoffLimit: {{ .Values.cronjob.job.backoffLimit }}
+      
+      # Seconds after completion before job is automatically deleted
+      # Helps with automatic cleanup of finished jobs
+      ttlSecondsAfterFinished: {{ .Values.cronjob.job.ttlSecondsAfterFinished }}
+      
+      # Pod template - defines the actual container to run
+      template:
+        metadata:
+          labels:
+            {{- include "shop-backend.selectorLabels" . | nindent 12 }}
+            component: cronjob-pod
+          annotations:
+            description: "CronJob pod that outputs Hello SRE message"
+        spec:
+          containers:
+          - name: {{ .Values.cronjob.name }}
+            # Container image to run for the scheduled task
+            image: {{ .Values.cronjob.container.image }}
+            imagePullPolicy: {{ .Values.cronjob.container.imagePullPolicy }}
+            
+            # Command to execute (e.g., ["/bin/sh", "-c", "echo Hello SRE"])
+            command:
+              {{- toYaml .Values.cronjob.container.command | nindent 14 }}
+            
+            # Resource requests/limits for the job container
+            resources:
+              {{- toYaml .Values.cronjob.container.resources | nindent 14 }}
+            
+            # Security context for container isolation and permissions
+            securityContext:
+              {{- toYaml .Values.cronjob.container.securityContext | nindent 14 }}
+          
+          # Restart policy for job pods:
+          # - Never: Don't restart on failure (job controller handles retries)
+          # - OnFailure: Restart container on failure
+          restartPolicy: {{ .Values.cronjob.restartPolicy }}
+          
+          # DNS policy for name resolution
+          dnsPolicy: ClusterFirst
+          
+          # Grace period for pod termination (SIGTERM → SIGKILL)
+          terminationGracePeriodSeconds: {{ .Values.cronjob.terminationGracePeriodSeconds }}
+{{- end }}

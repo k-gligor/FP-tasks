@@ -1,0 +1,33 @@
+# Helm Chart for Shop Backend API
+#
+# This Helm chart deploys the shop backend API with high availability,
+# health checking, and a scheduled CronJob.
+#
+# Chart Information:
+# - API Version: v2 (Helm 3)
+# - Application Version: latest
+# - Kubernetes Version: >= 1.25
+
+apiVersion: v2
+name: shop-backend
+description: A Helm chart for deploying the shop backend API with high availability and scheduled tasks
+type: application
+
+# Chart version (SemVer)
+# Increment this when making changes to the chart
+version: 1.0.0
+
+# Application version
+# Version of the application being deployed
+appVersion: "latest"
+
+# Minimum Kubernetes version required
+kubeVersion: ">=1.25.0"
+
+# Chart dependencies (none for this chart)
+# dependencies: []
+
+# Annotations for additional metadata
+annotations:
+  category: Backend
+  licenses: Apache-2.0
